@@ -2,7 +2,7 @@
 
 A clickable prototype of a property management app for landlords in Oman.
 
-> **This is a demo with sample data only.** There is no backend, no real login and no external services. Everything is stored in the browser (localStorage), and nothing is sent anywhere.
+> **This is a demo with sample data only.** There is no backend and no real login. App data is stored in the browser (localStorage) and never sent anywhere. The only outside service is Vercel Web Analytics, which counts anonymous page views when the app is deployed on Vercel.
 
 ## Run locally
 
