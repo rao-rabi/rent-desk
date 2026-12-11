@@ -34,7 +34,7 @@ export function DataTable<T>({
   if (rows.length === 0) return <>{empty}</>;
   return (
     <>
-      <div className="hidden md:block">
+      <div className="relative hidden overflow-x-auto md:block">
         <table className="w-full border-collapse">
           <thead>
             <tr>

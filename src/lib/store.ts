@@ -5,6 +5,9 @@ import { currentMonth, dateInMonth, monthOf, todayISO, uid } from "./format";
 import type {
   DemoData,
   DocumentType,
+  Expense,
+  InventoryItem,
+  MaintenanceRequest,
   PaymentMethod,
   Profile,
   PropertyType,
@@ -45,6 +48,15 @@ interface Actions {
   recordPayment: (p: RecordPaymentInput) => void;
   addDocument: (d: { tenantId: string; type: DocumentType; fileName: string; size: number }) => void;
   deleteDocument: (id: string) => void;
+  addExpense: (e: Omit<Expense, "id">) => void;
+  deleteExpense: (id: string) => void;
+  addMaintenance: (m: Pick<MaintenanceRequest, "propertyId" | "unitId" | "title" | "description" | "category" | "priority">) => void;
+  startMaintenance: (id: string, assignedTo: string) => void;
+  resolveMaintenance: (id: string, cost: number) => void;
+  deleteMaintenance: (id: string) => void;
+  saveInventory: (item: Omit<InventoryItem, "id">, id?: string) => void;
+  setInventoryQuantity: (id: string, quantity: number) => void;
+  deleteInventory: (id: string) => void;
   updateProfile: (p: Profile) => void;
   resetDemo: () => void;
 }
@@ -80,6 +92,9 @@ export const useStore = create<StoreState>()(
         set((s) => ({
           properties: s.properties.filter((p) => p.id !== id),
           units: s.units.filter((u) => u.propertyId !== id),
+          expenses: s.expenses.filter((e) => e.propertyId !== id),
+          maintenance: s.maintenance.filter((m) => m.propertyId !== id),
+          inventory: s.inventory.filter((i) => i.propertyId !== id),
         })),
 
       addUnit: (u) => {
@@ -94,7 +109,16 @@ export const useStore = create<StoreState>()(
           tenants: s.tenants.map((t) => (t.unitId === unitId && t.active ? { ...t, monthlyRent: rent } : t)),
         })),
 
-      deleteUnit: (unitId) => set((s) => ({ units: s.units.filter((u) => u.id !== unitId) })),
+      deleteUnit: (unitId) =>
+        set((s) => {
+          const detach = <T extends { unitId: string | null }>(x: T): T => (x.unitId === unitId ? { ...x, unitId: null } : x);
+          return {
+            units: s.units.filter((u) => u.id !== unitId),
+            expenses: s.expenses.map(detach),
+            maintenance: s.maintenance.map(detach),
+            inventory: s.inventory.map(detach),
+          };
+        }),
 
       addTenant: (input) => {
         const id = uid("t");
@@ -186,6 +210,48 @@ export const useStore = create<StoreState>()(
 
       deleteDocument: (id) => set((s) => ({ documents: s.documents.filter((d) => d.id !== id) })),
 
+      addExpense: (e) => set((s) => ({ expenses: [{ ...e, id: uid("exp") }, ...s.expenses] })),
+
+      deleteExpense: (id) => set((s) => ({ expenses: s.expenses.filter((e) => e.id !== id) })),
+
+      addMaintenance: (m) =>
+        set((s) => ({
+          maintenance: [{ ...m, id: uid("mnt"), status: "Open", reportedAt: todayISO(), resolvedAt: null, assignedTo: "", cost: 0 }, ...s.maintenance],
+        })),
+
+      startMaintenance: (id, assignedTo) =>
+        set((s) => ({ maintenance: s.maintenance.map((m) => (m.id === id ? { ...m, status: "In progress", assignedTo } : m)) })),
+
+      // Finishing a job with a cost also records the expense.
+      resolveMaintenance: (id, cost) =>
+        set((s) => {
+          const m = s.maintenance.find((x) => x.id === id);
+          if (!m) return {};
+          const date = todayISO();
+          return {
+            maintenance: s.maintenance.map((x) => (x.id === id ? { ...x, status: "Resolved", resolvedAt: date, cost } : x)),
+            expenses:
+              cost > 0
+                ? [
+                    { id: uid("exp"), propertyId: m.propertyId, unitId: m.unitId, category: "Maintenance", description: m.title, vendor: m.assignedTo, amount: cost, date, method: "Cash" },
+                    ...s.expenses,
+                  ]
+                : s.expenses,
+          };
+        }),
+
+      deleteMaintenance: (id) => set((s) => ({ maintenance: s.maintenance.filter((m) => m.id !== id) })),
+
+      saveInventory: (item, id) =>
+        set((s) => ({
+          inventory: id ? s.inventory.map((i) => (i.id === id ? { ...item, id } : i)) : [{ ...item, id: uid("inv") }, ...s.inventory],
+        })),
+
+      setInventoryQuantity: (id, quantity) =>
+        set((s) => ({ inventory: s.inventory.map((i) => (i.id === id ? { ...i, quantity: Math.max(0, quantity) } : i)) })),
+
+      deleteInventory: (id) => set((s) => ({ inventory: s.inventory.filter((i) => i.id !== id) })),
+
       updateProfile: (profile) => set({ profile }),
 
       resetDemo: () => set(createSeed()),
@@ -200,6 +266,9 @@ export const useStore = create<StoreState>()(
         tenants: s.tenants,
         payments: s.payments,
         documents: s.documents,
+        expenses: s.expenses,
+        maintenance: s.maintenance,
+        inventory: s.inventory,
         profile: s.profile,
         seededMonth: s.seededMonth,
       }),

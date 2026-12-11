@@ -9,6 +9,7 @@ import {
   shiftMonth,
   todayISO,
 } from "./format";
+import { createOpsSeed } from "./seed-ops";
 import type {
   DemoData,
   DocumentRecord,
@@ -240,6 +241,7 @@ export function createSeed(): DemoData {
     tenants,
     payments,
     documents,
+    ...createOpsSeed(today),
     profile: { ...DEFAULT_PROFILE },
     seededMonth: monthOf(today),
   };

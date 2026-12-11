@@ -15,8 +15,13 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/properties", label: "Properties", icon: "building" },
   { href: "/units", label: "Units", icon: "door" },
   { href: "/tenants", label: "Tenants", icon: "users" },
-  { href: "/payments", label: "Payments", icon: "wallet" },
+  { href: "/contracts", label: "Contracts", icon: "contract" },
+  { href: "/rents", label: "Rents", icon: "wallet" },
+  { href: "/expenses", label: "Expenses", icon: "receipt" },
+  { href: "/maintenance", label: "Maintenance", icon: "wrench" },
+  { href: "/inventory", label: "Inventory", icon: "box" },
   { href: "/documents", label: "Documents", icon: "file" },
+  { href: "/assistant", label: "AI assistant", icon: "sparkle" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -57,7 +62,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             href={item.href}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] transition-colors focus-visible:outline-accent ${
+            className={`mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] md:py-2 transition-colors focus-visible:outline-accent ${
               active ? "bg-sidebar-active font-semibold text-white" : "text-sidebar-text hover:bg-sidebar-active/60 hover:text-white"
             }`}
           >
@@ -158,7 +163,7 @@ export function ResetDemoDialog() {
         toast("Demo data restored to the original sample");
       }}
       title="Reset demo data?"
-      body="All properties, tenants, payments and documents you added or changed will be replaced with the original sample data."
+      body="Everything you added or changed will be replaced with the original sample data."
       confirmLabel="Reset demo"
     />
   );
@@ -200,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {menuOpen && (
           <>
             <div className="anim-fade fixed inset-0 bg-black/30" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-            <div id="mobile-nav" className="anim-up absolute inset-x-0 top-full z-10 bg-sidebar px-3 pb-4 pt-1 shadow-xl">
+            <div id="mobile-nav" className="anim-up absolute inset-x-0 top-full z-10 max-h-[calc(100dvh-84px)] overflow-y-auto bg-sidebar px-3 pb-4 pt-1 shadow-xl">
               <NavLinks onNavigate={() => setMenuOpen(false)} />
             </div>
           </>
@@ -208,12 +213,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <div className="flex flex-1">
-        <aside className="sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col bg-sidebar px-4 py-[22px] md:flex">
+        <aside className="sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col overflow-y-auto bg-sidebar px-4 py-[22px] md:flex">
           <Link href="/dashboard" className="mb-7 rounded">
             <Logo />
           </Link>
           <NavLinks />
-          <div className="mt-auto rounded-lg bg-sidebar-active/60 p-3 text-xs text-sidebar-text">
+          <div className="mt-4 rounded-lg [@media(min-height:700px)]:mt-auto bg-sidebar-active/60 p-3 text-xs text-sidebar-text">
             <div className="font-semibold text-white">Demo workspace</div>
             Sample data for Muscat properties
           </div>

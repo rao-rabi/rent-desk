@@ -5,10 +5,12 @@ import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { useUI } from "@/lib/ui";
-import { byId, dashboardKpis, expiringContracts, paymentStatus, propertyStats, statusRank } from "@/lib/selectors";
-import { currentMonth, formatDateShort, formatMonth, formatNumber, formatOMR, todayISO } from "@/lib/format";
+import { byId, contractsEndingByMonth, dashboardKpis, expensesByCategory, isLowStock, monthlyCashflow, rentBreakdown, expiringContracts, paymentStatus, propertyStats, statusRank } from "@/lib/selectors";
+import { currentMonth, formatDateShort, formatMonth, formatMonthShort, formatNumber, formatOMR, todayISO } from "@/lib/format";
 import { Button, Card, EmptyState, Kpi, LinkButton, ProgressBar } from "@/components/ui";
 import { DataTable } from "@/components/DataTable";
+import { BarList, CHART, ChartCard, ColumnChart, Donut } from "@/components/charts";
+import { Icon } from "@/components/Icon";
 import { PaymentChip } from "@/components/PaymentChip";
 import type { Payment } from "@/lib/types";
 
@@ -37,6 +39,12 @@ export default function DashboardPage() {
         .sort((a, b) => statusRank(a.status) - statusRank(b.status) || a.p.dueDate.localeCompare(b.p.dueDate)),
     [data.payments, month, today],
   );
+  const cash = useMemo(() => monthlyCashflow(data), [data]);
+  const spend = useMemo(() => expensesByCategory(data.expenses.filter((e) => e.date.slice(0, 7) >= cash[0].month)), [data.expenses, cash]);
+  const ending = useMemo(() => contractsEndingByMonth(data.tenants), [data.tenants]);
+  const rent = useMemo(() => rentBreakdown(data.payments), [data.payments]);
+  const openJobs = data.maintenance.filter((m) => m.status !== "Resolved");
+  const lowStock = data.inventory.filter(isLowStock);
   const expiring = useMemo(() => expiringContracts(data.tenants), [data.tenants]);
 
   const tenantOf = (p: Payment) => tenantMap.get(p.tenantId);
@@ -81,8 +89,70 @@ export default function DashboardPage() {
         />
       </div>
 
+      <div className="mb-3.5 grid gap-3.5 lg:grid-cols-[1.7fr_1fr]">
+        <ChartCard
+          title="Rent collected and expenses"
+          sub={`OMR per month. ${formatMonthShort(month)} is month to date.`}
+          table={{ head: ["Month", "Collected", "Expenses", "Net"], rows: cash.map((c) => [formatMonthShort(c.month), formatNumber(c.income), formatNumber(c.spent), formatNumber(c.net)]) }}
+        >
+          <ColumnChart
+            label="Rent collected and expenses by month"
+            series={[{ name: "Rent collected", color: CHART.income }, { name: "Expenses", color: CHART.expense }]}
+            data={cash.map((c) => ({ key: c.month, label: formatMonthShort(c.month).slice(0, 3), full: formatMonth(c.month), values: [c.income, c.spent] }))}
+            format={formatOMR}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Rent this month"
+          table={{ head: ["Status", "OMR"], rows: [["Collected", formatNumber(rent.collected)], ["Overdue", formatNumber(rent.overdue)], ["Not due yet", formatNumber(rent.later)]] }}
+        >
+          <Donut
+            center={`${kpi.collectedPct}%`}
+            centerLabel="collected"
+            format={formatOMR}
+            parts={[
+              { name: "Collected", color: CHART.income, value: rent.collected },
+              { name: "Overdue", color: CHART.overdue, value: rent.overdue },
+              { name: "Not due yet", color: CHART.info, value: rent.later },
+            ]}
+          />
+        </ChartCard>
+      </div>
+      <div className="mb-3.5 grid gap-3.5 lg:grid-cols-2">
+        <ChartCard title="Expenses by category" sub="Last 6 months" table={{ head: ["Category", "OMR"], rows: spend.map((e) => [e.category, formatNumber(e.amount)]) }}>
+          {spend.length ? <BarList rows={spend.map((e) => ({ label: e.category, value: e.amount }))} color={CHART.expense} format={formatOMR} /> : <p className="py-6 text-center text-[13px] text-muted">No expenses recorded.</p>}
+        </ChartCard>
+        <ChartCard title="Contracts ending per month" sub="Next 12 months" table={{ head: ["Month", "Contracts"], rows: ending.map((e) => [formatMonthShort(e.month), e.count]) }}>
+          <ColumnChart
+            label="Contracts ending per month"
+            capLabels
+            series={[{ name: "ending", color: CHART.info }]}
+            data={ending.map((e) => ({ key: e.month, label: formatMonthShort(e.month).slice(0, 3), full: formatMonth(e.month), values: [e.count] }))}
+            format={(n) => `${n} contract${n === 1 ? "" : "s"}`}
+          />
+        </ChartCard>
+      </div>
+      <div className="mb-3.5 grid gap-3.5 lg:grid-cols-3">
+        {([
+          ["wrench", "/maintenance", `${openJobs.length} open maintenance job${openJobs.length === 1 ? "" : "s"}`, `${openJobs.filter((m) => m.priority === "Urgent").length} urgent`],
+          ["box", "/inventory", `${lowStock.length} item${lowStock.length === 1 ? "" : "s"} low on stock`, lowStock.map((i) => i.name).join(", ") || "Stock levels are fine"],
+          ["sparkle", "/assistant", "Ask the AI assistant", "Try: who is overdue this month?"],
+        ] as const).map(([icon, href, title, text]) => (
+          <Link key={href} href={href} className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-white px-[18px] py-4 transition-colors hover:bg-[#f8f9fa]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <Icon name={icon} size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">{title}</b>
+              <span className="block truncate text-xs text-muted">{text}</span>
+            </span>
+            <Icon name="chevronRight" size={16} className="text-muted" />
+          </Link>
+        ))}
+      </div>
+
       <div className="grid gap-3.5 lg:grid-cols-[1.7fr_1fr]">
-        <Card title="Rent status this month" action={<LinkButton href="/payments">View all payments</LinkButton>} className="min-w-0">
+        <Card title="Rent status this month" action={<LinkButton href="/rents">View all rents</LinkButton>} className="min-w-0">
           <DataTable
             rows={rows.slice(0, 8)}
             rowKey={(r) => r.p.id}
@@ -130,7 +200,7 @@ export default function DashboardPage() {
           {rows.length > 8 && (
             <div className="mt-3 border-t border-line pt-3 text-center text-[13px] text-muted">
               Showing 8 of {rows.length} ·{" "}
-              <Link href="/payments" className="rounded font-medium text-brand hover:underline">
+              <Link href="/rents" className="rounded font-medium text-brand hover:underline">
                 see all
               </Link>
             </div>

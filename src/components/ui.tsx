@@ -121,6 +121,19 @@ export function UnitChip({ status }: { status: UnitStatus }) {
   );
 }
 
+export type Tone = "green" | "amber" | "red" | "blue" | "grey";
+const TONE: Record<Tone, string> = {
+  green: CHIP.Paid,
+  amber: CHIP.Partial,
+  red: CHIP.Overdue,
+  blue: CHIP.Upcoming,
+  grey: "bg-[#eef0f3] text-muted",
+};
+
+export function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-semibold ${TONE[tone]}`}>{children}</span>;
+}
+
 export function Tag({ children }: { children: ReactNode }) {
   return <span className="inline-block whitespace-nowrap rounded-md bg-canvas px-2 py-0.5 text-xs font-medium text-muted">{children}</span>;
 }

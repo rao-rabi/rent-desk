@@ -28,6 +28,7 @@ Or from the command line: `npx vercel` and accept the defaults.
 - **Reset demo**: the link in the yellow banner, or **Settings → Reset demo data**, restores the original sample data.
 - **Sample data follows the calendar**: it is generated relative to today (this month plus the five months before), so the demo never looks out of date. Data saved in an earlier month is regenerated automatically.
 - **Saved in the browser**: changes survive a page refresh, but each browser has its own copy.
+- **AI assistant is an example**: it answers from the sample data with preset rules (`src/lib/assistant.ts`). No AI service is called.
 - **Not real**: reminders, receipts and sign-in only show a confirmation. Uploads keep the file name and size, never the file itself.
 
 ## Tech
@@ -36,11 +37,11 @@ Next.js (App Router), TypeScript, Tailwind CSS, Zustand (persisted to localStora
 
 | Path | What it holds |
 | --- | --- |
-| `src/lib/seed.ts` | Sample properties, units, tenants, payments and documents |
+| `src/lib/seed.ts` | Sample properties, units, tenants, payments and documents (`seed-ops.ts` adds expenses, maintenance and inventory) |
 | `src/lib/store.ts` | Store and actions (add tenant, record payment, end or renew a contract, …) |
 | `src/lib/selectors.ts` | Payment status rules and dashboard figures |
 | `src/components/` | App shell, shared UI, sheets, dialogs and forms |
-| `src/app/(app)/` | Dashboard, Properties, Units, Tenants, Payments, Documents, Settings |
+| `src/app/(app)/` | Dashboard, Properties, Units, Tenants, Contracts, Rents, Expenses, Maintenance, Inventory, Documents, AI assistant, Settings |
 
 Payment status is calculated, never stored:
 
